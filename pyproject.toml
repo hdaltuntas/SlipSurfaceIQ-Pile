@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slipsurfaceiq-pile"
+dynamic = ["version"]
+description = "Pile foundation design: axial capacity, groups, settlement, rock sockets, borehole envelopes, optimisation and SPT, in a PySide6 desktop application"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Hasan Deniz Altuntaş" }]
+keywords = ["geotechnical", "pile", "foundation", "bearing capacity", "settlement", "rock socket"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+    "reportlab>=4.0",
+    "PySide6-Essentials>=6.6,<7",
+    "python-docx>=1.1",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+slipsurfaceiq-pile = "slipsurface.desktop:main"
+
+[project.urls]
+Homepage = "https://github.com/hdaltuntas/SlipSurfaceIQ-Pile"
+Source = "https://github.com/hdaltuntas/SlipSurfaceIQ-Pile"
+Issues = "https://github.com/hdaltuntas/SlipSurfaceIQ-Pile/issues"
+
+[tool.setuptools.packages.find]
+include = ["slipsurface*"]
+
+[tool.setuptools.package-data]
+"slipsurface.desktop" = ["assets/brand/*.svg", "assets/icons/*.svg"]
+
+[tool.setuptools.dynamic]
+version = { attr = "slipsurface.__version__" }

@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+.uv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.spec
+*.log
+*.pdf
+*.docx
+*.xlsx
+.idea/
+.vscode/
