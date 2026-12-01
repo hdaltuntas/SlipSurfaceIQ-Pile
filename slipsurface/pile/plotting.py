@@ -166,7 +166,7 @@ class Plotter(_Base):
             ax.plot([-Bg / 2, Bg / 2], [raft, raft], color=PLOT_PALETTE["consolidation"],
                     linewidth=2.2, zorder=6)
             depth = bottom - raft
-            widen = depth / a.spread / 2.0
+            widen = depth / a.spread
             for sign in (-1, 1):
                 ax.plot([sign * Bg / 2, sign * (Bg / 2 + widen)], [raft, bottom],
                         color=PLOT_PALETTE["consolidation"], linewidth=1.0, linestyle="--",
@@ -249,8 +249,9 @@ class Plotter(_Base):
 
         for ax in (ax1, ax2, ax3):
             ax.axhline(a.top, color=th["fg_dim"], linewidth=0.8, linestyle=":")
-            ax.axhline(a.profile.zw, color=PLOT_PALETTE["water"], linewidth=0.8,
-                       linestyle="--")
+            if math.isfinite(a.profile.zw) and a.profile.zw <= tip:
+                ax.axhline(a.profile.zw, color=PLOT_PALETTE["water"], linewidth=0.8,
+                           linestyle="--")
             ax.set_xlim(left=0)
         ax1.set_ylim(tip * 1.02, 0)
         self._title(fig, th, "profile")
@@ -664,12 +665,12 @@ class SocketPlotter(_Base):
         ax.plot(Ls, [1000 * p["vesic"] for p in curve], color=PLOT_PALETTE["design"],
                 linewidth=1.6, linestyle="-.", label=self.L["plot_vesic_socket"])
         current = res["settlement"]
-        ax.scatter([current["Ls"]], [1000 * current["rw"]["total"]], s=50,
+        selected_mm = 1000.0 * current["s"]
+        ax.scatter([current["Ls"]], [selected_mm], s=50,
                    color=PLOT_PALETTE["applied"], zorder=6, edgecolor=th["panel"])
-        ax.annotate(f"{1000 * current['rw']['total']:.1f} mm", xy=(current["Ls"],
-                    1000 * current["rw"]["total"]), xytext=(10, 12),
-                    textcoords="offset points", fontsize=8.5, color=th["fg"],
-                    bbox=label_box(th),
+        ax.annotate(f"{selected_mm:.1f} mm", xy=(current["Ls"], selected_mm),
+                    xytext=(10, 12), textcoords="offset points", fontsize=8.5,
+                    color=th["fg"], bbox=label_box(th),
                     arrowprops=dict(arrowstyle="-", color=th["fg_dim"], lw=0.8))
         ax.set_xlabel("Ls (m)", fontsize=9)
         ax.set_ylabel(f"{self.L['plot_settlement']} (mm)", fontsize=9)

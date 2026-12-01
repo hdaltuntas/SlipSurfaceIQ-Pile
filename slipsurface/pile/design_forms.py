@@ -425,14 +425,26 @@ def borehole_payload(analysis, lang: str, base_labels: dict) -> dict:
     ]
     log_rows = []
     for name, child in analysis.analyses.items():
-        child_status, child_state = _status(lang, child.results.get("status", "NOT OK")) \
-            if "status" in child.results else ("—", "")
-        worst = max((c.get("utilisation", 0.0) for c in child.results["checks"].values()
+        checks_child = child.results.get("checks") or {}
+        if "status" in child.results:
+            raw_status = child.results["status"]
+        elif checks_child:
+            raw_status = ("OK" if all(c.get("status") in ("OK", "N/A")
+                                      for c in checks_child.values()) else "NOT OK")
+        else:
+            raw_status = None
+        child_status, child_state = _status(lang, raw_status) if raw_status else ("—", "")
+        worst = max((c.get("utilisation", 0.0) for c in checks_child.values()
                      if c.get("status") != "N/A" and isinstance(c.get("utilisation"), (int, float))),
                     default=float("nan"))
-        zw = child.profile.zw
+        if hasattr(child, "profile"):
+            zw = child.profile.zw
+            depth = child.profile.depth
+        else:
+            zw = child.zw
+            depth = child.rock_depth + child.results.get("Ls_check", 0.0)
         log_rows.append({"cells": [name, _num(zw) if math.isfinite(zw) else "—",
-                                   _num(child.profile.depth), _num(worst, 3), child_status],
+                                   _num(depth), _num(worst, 3), child_status],
                          "states": ["", "", "", child_state, child_state], "primary": False})
     tables = [
         {"title": t(lang, "table_envelope"), "columns": _check_columns(lang, True),

@@ -224,8 +224,11 @@ def summary_text(study: Study, L: Dict[str, str]) -> str:
     rho = (s.get("spearman") or {}).get("FS", {})
     lines.append(L.get("st_sens_title", ""))
     if rho:
-        for variable in sorted(study.variables,
-                               key=lambda v: -abs(rho.get(v.path, 0.0) or 0.0)):
+        def _sort_key(variable):
+            value = rho.get(variable.path, float("nan"))
+            return (0, -abs(value)) if isinstance(value, (int, float)) and math.isfinite(value) else (1, 0.0)
+
+        for variable in sorted(study.variables, key=_sort_key):
             value = rho.get(variable.path, float("nan"))
             lines.append(f"  {variable.label[:34]:34}{value:+8.3f}"
                          if math.isfinite(value) else f"  {variable.label[:34]:34}       —")

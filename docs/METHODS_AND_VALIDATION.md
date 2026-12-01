@@ -23,7 +23,7 @@ The published example uses phi = 36 degrees, reduced rigidity index `Irr = 42.6`
 
 `tip_vesic()` exposes `Nsigma`, `Nq`, `K0`, `sigma_mean`, `mean_stress_factor`, `Ir`, `Irr` and `delta` so callers can inspect the complete calculation. Its modulus input is in MPa; stresses and returned base resistance are in kPa. The function applies the existing reduced-rigidity and volume-change assumptions described in its docstring. The manual example validates a specific factor/stress calculation; it is not comprehensive validation of every correlation or input domain.
 
-Multiplying `Nσ*` directly by the vertical effective stress would omit the mean-stress conversion; the program always applies it.
+Multiplying `Nσ*` directly by the vertical effective stress would omit the mean-stress conversion; the program always applies it. When `options.critical_depth` is enabled, the critical-depth effective-stress cap applies to sand shaft friction and Meyerhof's base resistance; Vesić and Janbu base resistances always use the actual effective vertical stress at the pile tip.
 
 ## 2. Geometry and length recommendations
 
@@ -60,7 +60,7 @@ For rock sockets, each log can supply its own rock surface and material properti
 
 ## 4. Checks used for acceptance
 
-Soil-pile recommendation and optimization use the active checks for individual capacity, group capacity, settlement, seismic individual compression/uplift, and seismic group compression/uplift. Seismic calculations here distribute axial force under the supplied vertical force and moments on a rigid cap. They do not solve lateral deflection, a p–y model, a dynamic response or a structural reinforcement design.
+Soil-pile recommendation and optimization use the active checks for individual capacity, group capacity, settlement, seismic individual compression/uplift, and seismic group compression/uplift. Across soil piles, seismic compression/uplift and rock sockets, geotechnical resistance is divided by the factor of safety while pile self-weight `W` (when subtracted) is treated as an unfactored dead load (`Qall = Qult / FS − W`, `FS = Qult / (Qp + W)` for soil piles; `Qall = (Qs + Qs,soil) / FS_side + Qb / FS_base − W` for rock sockets). Single piles (`1 × 1`) are checked with Vesić's single-pile settlement; pile groups (`n > 1`) use the selected group settlement method. Seismic calculations here distribute axial force under the supplied vertical force and moments on a rigid cap. They do not solve lateral deflection, a p–y model, a dynamic response or a structural reinforcement design.
 
 Socket acceptance uses capacity, minimum length and settlement. A capacity pass alone does not make a too-short or excessively settling socket acceptable. `check["capacity_status"]` records the capacity-only outcome; `check["status"]` records the combined socket acceptance outcome.
 

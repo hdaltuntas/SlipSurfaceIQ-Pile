@@ -200,8 +200,20 @@ def classify(record: dict) -> str:
     PI = plasticity_index(record)
     uscs = str(record.get("uscs") or "").upper().replace(" ", "")
     if uscs:
-        main = uscs[:2]
-        if main.startswith(("C", "O")) or main in ("MH", "PT"):
+        def _cohesive_part(part: str) -> bool:
+            return part.startswith(("C", "O")) or part in ("MH", "PT")
+
+        parts = [p for p in uscs.split("-") if p]
+        if len(parts) > 1:
+            if all(_cohesive_part(p) for p in parts):
+                return "cohesive"
+            if any(_cohesive_part(p) or p == "ML" for p in parts):
+                if PI is not None:
+                    return "cohesive" if PI >= 7 else "granular"
+                return "cohesive" if all(p[0] in ("C", "O", "M") for p in parts) else "granular"
+            return "granular"
+        main = parts[0]
+        if _cohesive_part(main):
             return "cohesive"
         if main == "ML":
             return "cohesive" if PI is not None and PI >= 7 else "granular"
@@ -369,8 +381,11 @@ def _levels(hole: dict, same_depth: float) -> List[dict]:
         corrected = n60(N, depth, er, dia, liner)
         if not math.isfinite(corrected):
             raise ValueError(f"{name}: corrected N60 must be finite")
+        behaviour = classify(rec)
+        if behaviour == "granular" and rec.get("phi") is not None and rec["phi"] <= 0:
+            raise ValueError(f"{name}: phi must be positive for granular soil")
         test = dict(rec, borehole=hole["name"], N60=corrected, PI=plasticity_index(rec),
-                    behaviour=classify(rec))
+                    behaviour=behaviour)
         tests.append(test)
     if not tests:
         raise ValueError("No SPT records were given.")
@@ -568,9 +583,17 @@ def _layer(levels: List[dict], index: int, warnings: List[str]) -> tuple:
         take("Cc", max(0.009 * (_mean(LLs) - 10.0), 0.0) if LLs else 0.0,
              "Terzaghi & Peck (1967) from LL" if LLs else "none (no LL): no consolidation")
         take("Cr", 0.15 * layer["Cc"], "0.15·Cc")
+        if layer["Cc"] > 0 and layer["Cr"] > layer["Cc"]:
+            warnings.append(f"Layer {index}: Cr ({layer['Cr']:.3f}) exceeded Cc "
+                            f"({layer['Cc']:.3f}); capped at Cc.")
+            layer["Cr"] = layer["Cc"]
+            src["Cr"] += ", capped at Cc"
         ws = [float(t["w"]) for t in tests if _float(t, "w") is not None]
         take("e0", _mean(ws) / 100.0 * GS if ws else 0.0,
              f"w·Gs, Gs = {GS}" if ws else "none (no w)")
+        if layer["Cc"] > 0 and layer["e0"] <= 0:
+            warnings.append(f"Layer {index}: Cc is set without e0 or water content w; "
+                            "consolidation assumes e0 = 0 unless w or e0 is supplied.")
         take("E", 0.3 * layer["cu"], "Eu = 300·cu")
         layer["nu"] = 0.40
         src["nu"] = "typical (0.40)"

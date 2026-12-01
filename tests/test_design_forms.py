@@ -59,3 +59,21 @@ def test_old_project_files_without_logs_still_open():
     data.pop("optimizer")
     restored = session.load_project(data)["values"]
     assert restored["borehole_logs"] == design_forms.default_logs()
+
+
+def test_borehole_payload_reports_per_log_status_and_handles_sockets():
+    from slipsurface import pile
+    payload = Session(lang="en").analyse_boreholes(values())
+    log_table = payload["tables"][1]
+    statuses = [row["cells"][4] for row in log_table["rows"]]
+    assert all(status in ("OK", "NOT OK") for status in statuses)
+
+    cfg = pile.default_config("socket")
+    cfg["boreholes"] = [
+        {"name": "R-1", "soil_profile": cfg["soil_profile"], "socket": {"qu": 12.0}},
+        {"name": "R-2", "soil_profile": cfg["soil_profile"], "socket": {"qu": 8.0}},
+    ]
+    socket_env = pile.analyse(cfg)
+    socket_payload = design_forms.borehole_payload(socket_env, "en", {})
+    assert len(socket_payload["tables"][1]["rows"]) == 2
+    assert all(row["cells"][4] in ("OK", "NOT OK") for row in socket_payload["tables"][1]["rows"])

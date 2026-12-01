@@ -19,7 +19,7 @@ def config():
              "phi": 25, "E": 150}
     cfg["boreholes"] = [
         {"name": "BH-capacity", "soil_profile": [layer], "groundwater": {"depth": 2}},
-        {"name": "BH-settlement", "soil_profile": [{**layer, "phi": 40, "E": 5}],
+        {"name": "BH-settlement", "soil_profile": [{**layer, "phi": 40, "E": 7}],
          "groundwater": {"depth": None}},
     ]
     return cfg

@@ -25,7 +25,7 @@ def envelope_config():
              "phi": 25, "E": 150}
     cfg["boreholes"] = [
         {"name": "BH-capacity", "soil_profile": [layer], "groundwater": {"depth": 2}},
-        {"name": "BH-settlement", "soil_profile": [{**layer, "phi": 40, "E": 5}],
+        {"name": "BH-settlement", "soil_profile": [{**layer, "phi": 40, "E": 7}],
          "groundwater": {"depth": None}},
     ]
     return cfg
@@ -61,7 +61,7 @@ def test_envelope_report_identifies_both_controlling_logs_and_shared_design():
     html = report.build_html({}, analysis=result)
     assert "Governing borehole" in html
     assert "Borehole BH-capacity" in html and "Borehole BH-settlement" in html
-    assert "Common recommended whole-metre length: L = 24 m" in html
+    assert "Common recommended whole-metre length: L = 30 m" in html
     assert "Every log was recalculated at this exact length" in html
     assert "Dry (no water table)" in html
     assert "An individual length search was not requested" in html
@@ -193,8 +193,8 @@ def test_seismic_plot_exposes_group_failure_in_both_languages():
     cfg["loading"]["Q"] = 100.0
     cfg["seismic"].update(V=24709.080608388136, M_B=0.0, M_L=0.0)
     analysis = pile.analyse(cfg, with_length=False)
-    assert "Group compression: u = 1.20 — NOT OK" in _draw(analysis, "seismic").axes[1].get_title()
-    assert "Grup basıncı: u = 1.20 — UYGUN DEĞİL" in \
+    assert "Group compression: u = 1.22 — NOT OK" in _draw(analysis, "seismic").axes[1].get_title()
+    assert "Grup basıncı: u = 1.22 — UYGUN DEĞİL" in \
         _draw(analysis, "seismic", "tr").axes[1].get_title()
 
 
@@ -227,3 +227,43 @@ def test_every_text_exists_in_both_languages_with_the_same_placeholders():
     assert set(en) == set(tr)
     for key in en:
         assert set(re.findall(r"\{(\w+)", en[key])) == set(re.findall(r"\{(\w+)", tr[key])), key
+
+
+def test_socket_side_only_presentation_uses_active_settlement_model(socket):
+    st = socket.results["settlement"]
+    assert st["method"] == "rw_side"
+    assert st["s"] == pytest.approx(st["rw_side"]["total"])
+    assert st["s"] != pytest.approx(st["rw"]["total"])
+
+    head = summary.socket_headline(socket, "en")
+    assert f"s = {1000 * st['s']:.1f} mm" in head
+    cards = {c["key"]: c for c in summary.socket_cards(socket, "en")}
+    assert "0 %" in cards["socket_settlement"]["sub"]
+
+    fig = _draw(socket, "socket_settlement")
+    texts = [t.get_text() for t in fig.axes[0].texts]
+    assert any(f"{1000 * st['s']:.1f} mm" in text for text in texts)
+
+    html = report.build_html({}, analysis=socket)
+    cap = socket.results["checks"]["capacity"]
+    assert (f"<tr><td>Capacity Q / Qall</td><td>{cap['actual']:,.0f} kN</td>"
+            f"<td>≤ {cap['allowable']:,.0f} kN</td>") in html
+
+
+def test_section_plot_draws_full_two_to_one_raft_spread():
+    analysis = pile.analyse(pile.default_config("bored"), with_length=False)
+    fig = _draw(analysis, "section")
+    ax = fig.axes[0]
+    raft = analysis.results["settlement"]["raft"]["z_raft"]
+    Bg = analysis.results["settlement"]["Bg"]
+    # Find the right dashed spread line starting at (+Bg/2, raft).
+    spread_lines = [
+        line for line in ax.lines
+        if line.get_linestyle() == "--" and len(line.get_xdata()) == 2
+        and math.isclose(line.get_xdata()[0], Bg / 2, rel_tol=1e-6)
+        and math.isclose(line.get_ydata()[0], raft, rel_tol=1e-6)
+    ]
+    assert len(spread_lines) == 1
+    xs, ys = spread_lines[0].get_xdata(), spread_lines[0].get_ydata()
+    depth = ys[1] - ys[0]
+    assert xs[1] - xs[0] == pytest.approx(depth / analysis.spread)

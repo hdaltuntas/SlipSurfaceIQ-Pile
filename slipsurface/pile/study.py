@@ -287,14 +287,17 @@ class Study:
 
 
 def _column(rows: List[Dict[str, Any]], key: str) -> np.ndarray:
-    return np.array([float(row.get(key, float("nan")) or float("nan")) for row in rows])
+    out = []
+    for row in rows:
+        value = row.get(key)
+        out.append(float("nan") if value is None or value == "" else float(value))
+    return np.array(out, dtype=float)
 
 
 def _ranks(x: np.ndarray) -> np.ndarray:
-    order = np.argsort(x, kind="mergesort")
-    ranks = np.empty_like(order, dtype=float)
-    ranks[order] = np.arange(len(x), dtype=float)
-    return ranks
+    from scipy.stats import rankdata
+
+    return rankdata(x, method="average")
 
 
 def spearman(x: np.ndarray, y: np.ndarray) -> float:

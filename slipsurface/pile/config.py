@@ -194,10 +194,10 @@ DEFAULT_CONFIG = {
         "FS_tension": 2.0,         # factor of safety on the shaft friction in tension
     },
     "criteria": {
-        "FS": 2.5,                 # factor of safety on the net ultimate capacity
-        "s_allow": 40.0,           # allowable settlement of the group [mm]
+        "FS": 2.5,                 # factor of safety on the ultimate capacity (Qall = Qult/FS − W)
+        "s_allow": 40.0,           # allowable settlement [mm]
         "L_min": 4.0,              # the shortest pile the length search tries [m]
-        "L_step": 0.25,            # the step of the length search [m]
+        "L_step": 0.25,            # legacy v1 project key (length search uses whole metres)
     },
     # A pile socketed into rock, analysed on its own: the socket carries the
     # load, the overburden above the rock only its own share of the weight.

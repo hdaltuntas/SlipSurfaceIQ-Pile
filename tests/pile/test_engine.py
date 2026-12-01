@@ -35,8 +35,8 @@ def test_a_clay_pile_by_hand():
     assert res["Qb"] == pytest.approx(9 * 50.0 * area)
     assert res["W"] == pytest.approx(25.0 * area * 15.0)
     assert res["Q_ult_net"] == pytest.approx(res["Qs"] + res["Qb"] - res["W"])
-    assert res["Q_all"] == pytest.approx(res["Q_ult_net"] / 2.5)
-    assert res["FS"] == pytest.approx(res["Q_ult_net"] / 500.0)
+    assert res["Q_all"] == pytest.approx(res["Q_ult"] / 2.5 - res["W"])
+    assert res["FS"] == pytest.approx(res["Q_ult"] / (500.0 + res["W"]))
 
 
 def test_a_sand_pile_by_hand_without_the_critical_depth():
@@ -121,16 +121,16 @@ def test_the_required_length_is_the_first_that_passes():
 
 def test_required_length_includes_the_settlement_limit():
     cfg = copy.deepcopy(DEFAULT_CONFIG)
-    cfg["loading"]["Q"] = 4000.0
+    cfg["loading"]["Q"] = 3800.0
     cfg["seismic"]["enabled"] = False
-    # Capacity alone would allow 6.5 m, which settles 74.2 mm against the
+    # Capacity alone would allow 6.5 m, which settles 69.5 mm against the
     # default 40 mm limit; 7 m fails settlement too.
     cfg["pile"]["L"] = 6.5
     a = analyse(cfg)
     assert a.results["checks"]["pile"]["status"] == "OK"
     assert a.results["checks"]["group"]["status"] == "OK"
     assert a.results["checks"]["settlement"]["status"] == "NOT OK"
-    assert a.results["checks"]["settlement"]["actual"] == pytest.approx(74.21135233407199)
+    assert a.results["checks"]["settlement"]["actual"] == pytest.approx(69.4863, rel=1e-4)
     assert a.results["required_length"] == 9
     cfg["pile"]["L"] = a.results["required_length"]
     safe = analyse(cfg, with_length=False).results
@@ -150,7 +150,7 @@ def test_integer_length_is_rechecked_when_rounding_enters_a_weak_layer():
     ]
     cfg["pile"]["L"] = 10.22
     cfg["criteria"]["L_min"] = 10.22
-    cfg["loading"]["Q"] = 800.0
+    cfg["loading"]["Q"] = 750.0
     a = analyse(cfg)
     assert a.results["L"] == 10.22  # an entered fractional length is preserved
     assert all(check["status"] == "OK" for check in a.results["checks"].values())
@@ -270,8 +270,9 @@ def test_seismic_group_compression_cannot_pass_on_individual_capacities_alone():
     assert res["checks"]["group"]["status"] == "OK"  # static case
     assert res["checks"]["seismic_compression"]["status"] == "OK"
     group = res["seismic"]["group_compression"]
-    assert group["Q_all"] == pytest.approx(20651.716278608223)
-    assert group["utilisation"] == pytest.approx(1.1964662052801236)
+    expected_q_all = res["group"]["Q_ult"] / 1.5 - 9 * res["W_used"]
+    assert group["Q_all"] == pytest.approx(expected_q_all)
+    assert group["utilisation"] == pytest.approx(24709.080608388136 / expected_q_all)
     assert res["checks"]["seismic_group_compression"]["status"] == "NOT OK"
     assert res["seismic"]["utilisation"] == pytest.approx(group["utilisation"])
 
@@ -392,3 +393,36 @@ def test_the_soil_constructor_cannot_silently_ignore_boreholes():
         PileAnalysis(cfg)
     assert caught.value.key == "err_config"
     assert caught.value.params["field"] == "boreholes"
+
+
+def test_critical_depth_caps_meyerhof_but_not_vesic_or_janbu_tip():
+    cfg = one_layer("granular", phi=34.0, E=40.0)
+    cfg["pile"].update(D=0.6, L=20.0)  # zc = 9 m < z_tip = 20 m
+    cfg["options"]["critical_depth"] = True
+    capped = analyse(cfg, with_length=False).results
+    cfg["options"]["critical_depth"] = False
+    free = analyse(cfg, with_length=False).results
+    assert capped["Qs"] < free["Qs"]
+    assert capped["base"]["methods"]["vesic"]["qb"] == pytest.approx(
+        free["base"]["methods"]["vesic"]["qb"])
+    assert capped["base"]["methods"]["janbu"]["qb"] == pytest.approx(
+        free["base"]["methods"]["janbu"]["qb"])
+    # With submerged sand and shallow zc, sigma'_v(zc) < 0.5*pa*tan(phi) so critical_depth caps Meyerhof.
+    submerged = one_layer("granular", phi=38.0, E=40.0)
+    submerged["groundwater"]["depth"] = 0.0
+    submerged["pile"].update(D=0.25, L=10.0)
+    submerged["options"].update(zc_ratio=10.0, critical_depth=True)
+    m_capped = analyse(submerged, with_length=False).results["base"]["methods"]["meyerhof"]["qb"]
+    submerged["options"]["critical_depth"] = False
+    m_free = analyse(submerged, with_length=False).results["base"]["methods"]["meyerhof"]["qb"]
+    assert m_capped < m_free
+
+
+def test_single_pile_uses_vesic_settlement_while_group_uses_selected_method():
+    single_res = analyse(one_layer("granular", E=25.0), with_length=False).results
+    assert single_res["settlement"]["method"] == "single"
+    assert single_res["settlement"]["s"] == pytest.approx(single_res["settlement"]["single"]["s"])
+
+    group_res = analyse(DEFAULT_CONFIG, with_length=False).results
+    assert group_res["settlement"]["method"] == "raft"
+    assert group_res["settlement"]["s"] == pytest.approx(group_res["settlement"]["raft"]["total"])

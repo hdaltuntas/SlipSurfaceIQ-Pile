@@ -384,7 +384,7 @@ class SocketAnalysis:
         return {"Qs": Qs, "Qs_soil": Qs_soil, "Qb": Qb, "qb": qb, "W": self.weight(Ls),
                 "W_used": W,
                 "Q_ult": Q_ult, "Q_ult_net": Q_ult - W, "Q_all": Q_all,
-                "FS": (Q_ult - W) / self.Q, "utilisation": self.Q / Q_all if Q_all > 0
+                "FS": Q_ult / (self.Q + W), "utilisation": self.Q / Q_all if Q_all > 0
                 else float("inf")}
 
     def required_length(self, fs: float, tolerance: float = 1e-3) -> float:
@@ -536,15 +536,6 @@ class SocketAnalysis:
             side[key] = {"fs": fs, "in_range": in_range, "formula": FORMULAS[key]}
 
         hb = hoek_brown(self.GSI, self.mi, self.D_blast)
-        base: Dict[str, dict] = {}
-        for key in SOCKET_BASE_METHODS:
-            got = base_resistance(key, self.qu, hb, self.D, self.Ls, self.spacing,
-                                  self.aperture)
-            base[key] = {**got, "qb": 1000.0 * got["qb"],
-                         "formula": FORMULAS.get(f"base_{key}", FORMULAS.get(key, ""))}
-        if not base["cfem"].get("valid", True) and self.base_design in ("cfem", "mean", "min"):
-            self.warnings.append(message("warn_socket_ksp"))
-        self.results["base"] = base
 
         usable = [entry["fs"] for entry in side.values() if entry["in_range"]]
         if any(not entry["in_range"] for entry in side.values()):
@@ -571,6 +562,15 @@ class SocketAnalysis:
             self.warnings.append(message("warn_socket_no_length", hi=MAX_SOCKET))
 
         Ls_check = self.Ls if self.Ls > 0 else (Ls_design if math.isfinite(Ls_design) else 0.0)
+        base: Dict[str, dict] = {}
+        for key in SOCKET_BASE_METHODS:
+            got = base_resistance(key, self.qu, hb, self.D, Ls_check, self.spacing,
+                                  self.aperture)
+            base[key] = {**got, "qb": 1000.0 * got["qb"],
+                         "formula": FORMULAS.get(f"base_{key}", FORMULAS.get(key, ""))}
+        if not base["cfem"].get("valid", True) and self.base_design in ("cfem", "mean", "min"):
+            self.warnings.append(message("warn_socket_ksp"))
+        self.results["base"] = base
         for entry in side.values():
             entry["Ls_check"] = Ls_check
             entry["Q_all"] = self.capacity(Ls_check, entry["fs"])["Q_all"]
