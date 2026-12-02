@@ -70,7 +70,7 @@ TEXTS = {
         "M_L": "Moment M_L (loads varying along L)", "x": "x (m)", "y": "y (m)",
         "P": "P (kN)", "pile_no": "Pile",
         "P_max": "Most compressed pile Pmax", "P_min": "Least loaded pile Pmin",
-        "QaE": "Allowable compression Qult,net / FS", "ts": "Tension ratio, sand",
+        "QaE": "Allowable compression Qult / FS − W", "ts": "Tension ratio, sand",
         "tc": "Tension ratio, clay", "cyclic": "Cyclic reduction ζ",
         "Qs_t": "Shaft friction in tension Qs,t", "W_t": "Pile weight W",
         "T_all": "Allowable uplift Qs,t / FS + W", "T": "Largest tension T",
@@ -107,7 +107,7 @@ TEXTS = {
         "method": "Method", "factor": "Factor", "qb": "qb (kPa)", "Qb": "Qb (kN)",
         "depth": "Depth (m)", "Qs": "Qs (kN)", "sv": "σ'v0 at the tip",
         "Qs_l": "Shaft friction Qs", "Qb_l": "Base resistance Qb", "Qu": "Qult = Qs + Qb",
-        "W": "Pile weight W", "Qn": "Qult,net = Qult − W", "Qa": "Qall = Qult,net / FS",
+        "W": "Pile weight W", "Qn": "Qult,net = Qult − W", "Qa": "Qall = Qult / FS − W",
         "eta": "η", "Bg": "Width of the block Bg", "Lg": "Length of the block Lg",
         "block_Qs": "Shaft of the block", "block_Qb": "Base of the block",
         "block_Q": "Capacity of the block", "Q_eff": "η · n · Qult",
@@ -152,35 +152,36 @@ TEXTS = {
             "The ultimate capacity of a pile is Qult = Qs + Qb: the shaft friction "
             "integrated down the shaft, Qs = Σ fs·p·Δz, and the base resistance Qb = qb·Ab. "
             "The pile's weight W = γp·Ab·L, buoyant (γp − γw) below the water table, is "
-            "taken off: Qult,net = Qult − W, and Qall = Qult,net / FS.",
+            "treated as an unfactored dead load: Qult,net = Qult − W, Qall = Qult / FS − W, "
+            "and FS = Qult / (Qp + W).",
             "Stresses are effective: σ'v0 = σv0 − u0, u0 hydrostatic below the water "
             "table. In sand the shaft friction is fs = K·σ'v·tan δ with K = (K/K0)·(1 − sin φ'), "
-            "and σ'v is held constant below the critical depth zc when asked (Meyerhof; "
-            "Vesić).",
+            "and σ'v is held constant below Meyerhof's critical depth zc when asked (applied to "
+            "sand shaft friction and Meyerhof's base resistance; Vesić and Janbu use the actual "
+            "effective overburden stress at the tip).",
             "In clay: API RP 2A α = 0.5·ψ^-0.5 (ψ ≤ 1) or 0.5·ψ^-0.25, ψ = cu/σ'v; Kulhawy & "
             "Phoon α = 0.21 + 0.26·pa/cu; Sladen α = C·(σ'v/cu)^0.45; each α ≤ 1 and "
             "fs = α·cu. The β method fs = (1 − sin φ')·tan φ'·√OCR·σ'v; the λ method "
             "fs = λ·(σ'v + 2cu), λ from the pile's penetration (Vijayvergiya & Focht).",
             "The base in sand: Meyerhof qb = σ'v·Nq* ≤ 0.5·pa·Nq*·tan φ'; Vesić "
-            "qb = σ'v·Nq*(Irr), Irr the rigidity index reduced for volume change; Janbu "
-            "qb = σ'v·(tan φ' + √(1 + tan² φ'))²·e^(2η'·tan φ'). In clay qb = Nc*·cu with "
-            "Nc* = 9, Vesić's 4/3·(ln Ir + 1) + π/2 + 1, or Janbu's 2 + 2η'; the overburden "
-            "term is left out, as it is balanced by the pile's own weight.",
+            "qb = σ'o·Nσ*(Irr) = σ'v·Nq*(Irr), Irr the rigidity index reduced for volume change; "
+            "Janbu qb = σ'v·(tan φ' + √(1 + tan² φ'))²·e^(2η'·tan φ'). In clay qb = Nc*·cu with "
+            "Nc* = 9, Vesić's 4/3·(ln Ir + 1) + π/2 + 1, or Janbu's 2 + 2η'.",
             "The group's capacity is the smaller of η·n·Qult and the capacity of the block "
             "the group occupies (soil-on-soil shaft, the base resistance over the footprint; "
-            "Skempton's Nc in clay); the piles' weight n·W is then taken off.",
-            "The settlement of one pile is Vesić's s1 + s2 + s3, the working load shared "
-            "between shaft and base in the proportion of their ultimate resistances. The "
-            "group settles as an equivalent raft at 2/3 of the pile length, the load spread "
-            "2 : 1 below it (clays by Cc, Cr, e0 and OCR, the others by their constrained "
-            "modulus), plus the piles' shortening above it; by Vesić's s·√(Bg/D); or by "
-            "Meyerhof's SPT rule in sand.",
-            "The required length is the shortest pile, in steps of the length search, "
-            "that passes the single-pile and the group check — and the seismic checks when "
+            "Skempton's Nc in clay); Qg,all = Qg,ult / FS − n·W.",
+            "The settlement of a single pile (1 × 1) is checked by Vesić's s1 + s2 + s3, "
+            "the working load shared between shaft and base in the proportion of their "
+            "ultimate resistances. A pile group settles as an equivalent raft at 2/3 of the "
+            "pile length, the load spread 2 : 1 below it (clays by Cc, Cr, e0 and OCR, the "
+            "others by their constrained modulus), plus the piles' shortening above it; by "
+            "Vesić's s·√(Bg/D); or by Meyerhof's SPT rule in sand.",
+            "The required length is the shortest whole-metre pile that passes the "
+            "single-pile, group and settlement checks — and the seismic checks when "
             "the earthquake is on — with every other input held as it is.",
             "Seismic load case: the rigid cap shares V, M_B and M_L among the piles, "
             "P = V/n + M_B·x/Σx² + M_L·y/Σy². The most compressed pile is checked against "
-            "Qult,net / FS. A pile in tension is resisted by its shaft friction in tension, "
+            "Qult / FS − W. A pile in tension is resisted by its shaft friction in tension, "
             "Qs,t = Σ λt·ζ·fs·p·Δz (λt the tension ratio of sand or clay, ζ the cyclic "
             "reduction), and its own weight W: T ≤ Qs,t / FS + W. When the group as a whole "
             "is lifted (V < 0) the block is checked too: soil-on-soil shear round its "
@@ -495,7 +496,7 @@ def _pile_section(T, L, a, figures, img_src, lang, N: _Numbers) -> List[str]:
         if seismic.get("group_compression"):
             g = seismic["group_compression"]
             rows += [["Seismic load on the group V", _f(g["P"], 0), "kN"],
-                     ["Allowable group compression Qg,net / FS", _f(g["Q_all"], 0), "kN"]]
+                     ["Allowable group compression Qg,ult / FS − n·W", _f(g["Q_all"], 0), "kN"]]
         parts.append(_kv_table(T, rows))
 
     # ---------------------------------------------------------- checks
@@ -589,8 +590,9 @@ def _socket_section(T, L, s, figures, img_src, lang, N: _Numbers, page_break: bo
         [T["W"], _f(c["W"], 0), "kN"], [T["Qa"].split("=")[0].strip(), _f(c["Q_all"], 0), "kN"],
     ]))
     checks = res["checks"]
-    rows = [[T["c_capacity"], _f(checks["capacity"]["actual"], 0) + " / "
-             + _f(checks["capacity"]["allowable"], 0), "kN", _status(T, checks["capacity"]["status"])],
+    rows = [[T["c_capacity"], f"{_f(checks['capacity']['actual'], 0)} kN",
+             f"≤ {_f(checks['capacity']['allowable'], 0)} kN",
+             _status(T, checks["capacity"]["status"])],
             [T["c_min_length"], _f(checks["min_length"]["actual"]),
              "≥ " + _f(checks["min_length"]["allowable"]), _status(T, checks["min_length"]["status"])],
             [_esc(f"{T['c_socket_s']}, {_socket_method(checks['settlement'].get('method'))}"),
@@ -660,7 +662,11 @@ def _study_section(T, L, study, figures, img_src, N: _Numbers) -> List[str]:
     if s.get("spearman"):
         parts.append(N.h3(T["sec_study_sens"]))
         outs = [k for k, _ in OUTPUTS if k in s["spearman"]]
-        rows = [[_esc(v.label)] + [f"{s['spearman'][k].get(v.path, float('nan')):+.2f}"
+
+        def _rho_cell(value):
+            return f"{value:+.2f}" if isinstance(value, (int, float)) and math.isfinite(value) else "—"
+
+        rows = [[_esc(v.label)] + [_rho_cell(s["spearman"][k].get(v.path, float("nan")))
                                    for k in outs] for v in study.variables]
         parts.append(_table([T["variable"]] + [L.get(f"out_{k}", k) for k in outs], rows))
     parts.append(N.h3(T["sec_study_figs"]))

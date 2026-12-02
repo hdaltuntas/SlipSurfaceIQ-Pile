@@ -126,14 +126,15 @@ def method_table(analysis, lang: str = "en") -> dict:
         for tip in TIP_METHODS:
             combo = res["combos"][f"{clay}|{tip}"]
             cells.append(f"{combo['Q_ult_net']:,.0f}")
-            fs = combo["Q_ult_net"] / res["Q_pile"]
+            fs = combo["Q_ult"] / (res["Q_pile"] + res["W_used"])
             states.append("ok" if fs >= analysis.FS else "bad")
         rows.append({"cells": cells, "states": states, "primary": clay == primary["clay"]})
     if math.isfinite(res["shaft"]["Qs_spt"]) and math.isfinite(res["base"]["Qb_spt"]):
-        net = res["shaft"]["Qs_spt"] + res["base"]["Qb_spt"] - res["W_used"]
+        ult_spt = res["shaft"]["Qs_spt"] + res["base"]["Qb_spt"]
+        net = ult_spt - res["W_used"]
         rows.append({"cells": [method_label(L, "spt"), f"{res['shaft']['Qs_spt']:,.0f}",
                                f"{net:,.0f}", "", ""],
-                     "states": ["", "", "ok" if net / res["Q_pile"] >= analysis.FS else "bad",
+                     "states": ["", "", "ok" if ult_spt / (res["Q_pile"] + res["W_used"]) >= analysis.FS else "bad",
                                 "", ""],
                      "primary": False})
     return {"columns": columns, "rows": rows}
@@ -236,7 +237,7 @@ def results_text(analysis, lang: str = "en") -> str:
                                                           pmin=seismic["P_min"]))
         c = seismic["compression"]
         lines.append("  " + L["res_seismic_compression"].format(
-            Qn=res["Q_ult_net"], FS=a.FS_E_c, Qa=c["Q_all"], P=c["P"]))
+            Qu=res["Q_ult"], FS=a.FS_E_c, W=res["W_used"], Qa=c["Q_all"], P=c["P"]))
         t = seismic["tension"]
         lines.append("  " + L["res_seismic_uplift"].format(
             ts=a.tension_sand, tc=a.tension_clay, cy=a.cyclic, Qs=t["Qs"], W=t["W"],
@@ -382,9 +383,10 @@ def socket_cards(socket, lang: str = "en") -> List[dict]:
     st = res["settlement"]
     settle = res["checks"]["settlement"]
     text, state = status_text(L, settle["status"])
+    selected = st[st["method"]]
     card("socket_settlement", f"{settle['actual']:.1f} mm",
          f"≤ {settle['allowable']:.0f} mm · " + L["card_base_share"].format(
-             share=100 * st["rw"]["base_share"]), state)
+             share=100 * selected["base_share"]), state)
     minimum = res["checks"]["min_length"]
     text, state = status_text(L, minimum["status"])
     card("socket_min_length", text,
@@ -499,4 +501,4 @@ def socket_headline(socket, lang: str = "en") -> str:
     status, _ = status_text(L, res["check"]["status"])
     head = f"Ls ≥ {length:.2f} m" if math.isfinite(length) else L["card_none"]
     return (f"{head} · fs = {res['fs_design']:,.0f} kPa · {L['card_checks']}: {status} · "
-            f"s = {1000 * res['settlement']['rw']['total']:.1f} mm")
+            f"s = {1000 * res['settlement']['s']:.1f} mm")

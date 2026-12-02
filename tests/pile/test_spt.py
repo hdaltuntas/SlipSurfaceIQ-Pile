@@ -333,3 +333,30 @@ def test_the_report_shows_where_each_value_came_from(tmp_path):
     out = tmp_path / "r.pdf"
     report.export_report(str(out), analysis=result, spt=prof)
     assert out.read_bytes()[:5] == b"%PDF-"
+
+
+def test_dual_uscs_symbols_classify_symmetrically():
+    assert spt.classify({"uscs": "CL-ML", "LL": 25, "PL": 20}) == "granular"
+    assert spt.classify({"uscs": "ML-CL", "LL": 25, "PL": 20}) == "granular"
+    assert spt.classify({"uscs": "CL-ML", "LL": 35, "PL": 20}) == "cohesive"
+    assert spt.classify({"uscs": "ML-CL", "LL": 35, "PL": 20}) == "cohesive"
+    assert spt.classify({"uscs": "CL-ML"}) == "cohesive"
+    assert spt.classify({"uscs": "ML-CL"}) == "cohesive"
+    assert spt.classify({"uscs": "SM-SC", "LL": 35, "PL": 20}) == "granular"
+    assert spt.classify({"uscs": "SP-SM"}) == "granular"
+
+
+def test_cr_exceeding_correlated_cc_is_capped_and_missing_e0_warns():
+    prof = spt.derive_profile(hole(clay(3.0, 8, LL=20, PL=10, Cr=0.15)))
+    layer = prof.layers[0]
+    assert layer["Cr"] == pytest.approx(layer["Cc"])
+    assert any("capped at Cc" in w for w in prof.warnings)
+    assert any("e0 = 0" in w for w in prof.warnings)
+    cfg = prof.apply(pile.default_config("bored"))
+    cfg["pile"]["L"] = 2.0
+    assert pile.analyse(cfg, with_length=False).results["FS"] > 0
+
+
+def test_zero_friction_angle_is_refused_for_granular_spt_records():
+    with pytest.raises(ValueError, match="phi must be positive"):
+        spt.derive_profile(hole(sand(3.0, 10, phi=0.0)))

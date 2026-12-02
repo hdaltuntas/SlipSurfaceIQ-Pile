@@ -232,3 +232,21 @@ def test_spt_tab_derives_and_transfers(window, monkeypatch, tmp_path):
     before = page.current_values()
     assert not page.transfer_spt("soil", "soil")
     assert page.current_values() == before
+
+
+def test_dry_ground_checkbox_hides_water_depth_and_round_trips(window, tmp_path):
+    page = window.current_page()
+    dry = page._widget_for("water_dry")
+    depth = page._widget_for("water_depth")
+    assert dry is not None and depth is not None
+    assert not dry.isChecked()
+    dry.setChecked(True)
+    assert depth.parentWidget().isHidden()
+    path = tmp_path / "dry.json"
+    page.save_project(str(path))
+    window.new_project()
+    assert not page._widget_for("water_dry").isChecked()
+    assert not page._widget_for("water_depth").parentWidget().isHidden()
+    page.open_project(str(path))
+    assert page._widget_for("water_dry").isChecked()
+    assert page._widget_for("water_depth").parentWidget().isHidden()

@@ -74,3 +74,13 @@ def test_spt_report_and_project_round_trip(tmp_path):
     assert len(data["spt"]["boreholes"]) == 2
     restored = session.load_project(data)["values"]
     assert spt_forms.read_holes(restored) == spt_forms.read_holes(values())
+
+
+def test_dry_spt_transfer_sets_water_dry_flag():
+    v = values()
+    v["spt_logs"][0]["dry"] = True
+    session = Session()
+    moved = session.spt_transfer(v, "soil")["values"]
+    assert moved["water_dry"] is True
+    assert session.analyse(moved)["ok"]
+    assert session.analysis.profile.zw == float("inf")

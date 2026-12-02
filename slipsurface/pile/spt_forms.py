@@ -307,11 +307,10 @@ def to_soil_values(values: dict, result, lang: str = "en") -> dict:
     out = dict(values)
     out["soil_profile"] = _soil_rows(profile)
     if profile.water_depth is not None:
+        out["water_dry"] = False
         out["water_depth"] = profile.water_depth
     else:
-        # No water table: put it below every layer (the single-profile form has
-        # no "dry" option).
-        out["water_depth"] = profile.depth + 100.0
+        out["water_dry"] = True
     return out
 
 

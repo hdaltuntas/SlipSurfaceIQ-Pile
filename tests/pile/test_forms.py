@@ -94,3 +94,23 @@ def test_a_single_pile_offers_no_spacing():
     values = {**forms.defaults(), "nx": 1, "ny": 1}
     paths = {choice["value"] for choice in forms.variable_choices(values)}
     assert "group.sx" not in paths and "group.sy" not in paths
+
+
+def test_explicit_dry_ground_round_trips_through_forms():
+    values = forms.from_config({"groundwater": {"depth": None}})
+    assert values["water_dry"] is True
+    cfg = forms.to_config(values)
+    assert cfg["groundwater"]["depth"] is None
+    # Explicit None without water_dry still stays dry.
+    assert forms.to_config({**forms.defaults(), "water_depth": None})["groundwater"]["depth"] is None
+
+
+def test_l_step_hidden_from_form_but_accepted_in_v1_project_files():
+    field_keys = {f["key"] for part in forms.PARTS for g in forms.schema()[part]["groups"]
+                  for f in g["fields"]}
+    assert "L_step" not in field_keys
+    assert "water_dry" in field_keys
+    data = forms.project_file(forms.defaults())
+    data["criteria"]["L_step"] = 0.5
+    cfg = forms.check_project(data)
+    assert cfg["criteria"]["L_step"] == 0.5

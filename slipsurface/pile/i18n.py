@@ -160,6 +160,7 @@ ENTRIES = {
                    "1 × 1 tek kazıktır. Grubun taşıma gücü η·n·Qult ile blok göçmesinin "
                    "küçüğüdür."),
     "group_water": ("Groundwater", "Yeraltı suyu"),
+    "water_dry_label": ("Dry ground (no water table)", "Kuru zemin (YASS yok)"),
     "water_depth_label": ("Water table depth", "Su tablası derinliği"),
     "gamma_w_label": ("Unit weight of water γw", "Suyun birim hacim ağırlığı γw"),
     "group_methods": ("Methods", "Yöntemler"),
@@ -180,26 +181,28 @@ ENTRIES = {
     "subtract_weight_label": ("Subtract the weight from the capacity",
                               "Ağırlığı taşıma gücünden düş"),
     "buoyant_weight_label": ("Buoyant below the water table", "Su altında batık ağırlık"),
-    "weight_note": ("Qult,net = Qs + Qb − W, W = γp·Ab·L (γp − γw below the water table).",
-                    "Qult,net = Qs + Qb − W, W = γp·Ab·L (su altında γp − γw)."),
+    "weight_note": ("Qall = Qult / FS − W, W = γp·Ab·L (γp − γw below the water table).",
+                    "Qall = Qult / GS − W, W = γp·Ab·L (su altında γp − γw)."),
     "group_settlement": ("Settlement", "Oturma"),
     "group_method_label": ("Group settlement for the check", "Kontrolde grup oturması"),
     "raft_fraction_label": ("Depth of the equivalent raft / L", "Eşdeğer radye derinliği / L"),
     "spread_label": ("Load spread below the raft (V : H)", "Radye altı yük yayılımı (D : Y)"),
     "distribution_label": ("Shaft friction along the pile", "Gövde boyunca sürtünme dağılımı"),
-    "settlement_note": ("The equivalent raft sits at 2/3·L below the pile head and spreads "
-                        "2 : 1; clays consolidate with Cc, Cr, e0 and OCR.",
-                        "Eşdeğer radye kazık başından 2/3·L derindedir ve 2 : 1 yayılır; "
+    "settlement_note": ("A single pile (1 × 1) is checked by Vesić's single-pile settlement. "
+                        "For a group, the equivalent raft sits at 2/3·L below the pile head "
+                        "and spreads 2 : 1; clays consolidate with Cc, Cr, e0 and OCR.",
+                        "Tekil kazık (1 × 1) Vesić tek kazık oturması ile kontrol edilir. "
+                        "Grupta eşdeğer radye kazık başından 2/3·L derindedir ve 2 : 1 yayılır; "
                         "killer Cc, Cr, e0 ve OCR ile konsolide olur."),
     "group_criteria": ("Criteria", "Ölçütler"),
     "FS_label": ("Factor of safety", "Güvenlik sayısı"),
     "s_allow_label": ("Allowable settlement", "İzin verilen oturma"),
     "L_min_label": ("Shortest length tried", "Denenen en kısa boy"),
     "L_step_label": ("Step of the length search", "Boy aramasının adımı"),
-    "criteria_note": ("The required length is the shortest pile that passes the single-pile "
-                      "and the group check.",
-                      "Gerekli boy, tek kazık ve grup kontrollerini sağlayan en kısa "
-                      "kazıktır."),
+    "criteria_note": ("The required length is the shortest whole-metre pile that passes the "
+                      "single-pile, group, settlement and active seismic checks.",
+                      "Gerekli boy, tek kazık, grup, oturma ve aktif deprem kontrollerini "
+                      "sağlayan en kısa tam metre kazıktır."),
     "group_socket": ("Socketed pile", "Soketli kazık"),
     "socket_D_label": ("Socket diameter D", "Soket çapı D"),
     "socket_Ls_label": ("Socket length to check Ls (0: design)",
@@ -275,6 +278,7 @@ ENTRIES = {
     "eff_block": ("Block failure", "Blok göçmesi"),
     "gov_efficiency": ("efficiency", "verim"),
     "gov_block": ("block failure", "blok göçmesi"),
+    "gs_single": ("Single pile (Vesić)", "Tekil kazık (Vesić)"),
     "gs_raft": ("Equivalent raft", "Eşdeğer radye"),
     "gs_vesic": ("Vesić √(Bg/D)", "Vesić √(Bg/D)"),
     "gs_meyerhof": ("Meyerhof SPT", "Meyerhof SPT"),
@@ -693,10 +697,10 @@ ENTRIES = {
                           "loads from {pmin:,.0f} to {pmax:,.0f} kN",
                           "V = {V:,.0f} kN, M_B = {MB:,.0f} kN·m, M_L = {ML:,.0f} kN·m: kazık "
                           "yükleri {pmin:,.0f} ile {pmax:,.0f} kN arasında"),
-    "res_seismic_compression": ("Compression: Qult,net / FS = {Qn:,.0f} / {FS:.2f} = "
+    "res_seismic_compression": ("Compression: Qult / FS − W = {Qu:,.0f} / {FS:.2f} − {W:,.0f} = "
                                 "{Qa:,.0f} kN against Pmax = {P:,.0f} kN",
-                                "Basınç: Qult,net / GS = {Qn:,.0f} / {FS:.2f} = {Qa:,.0f} kN, "
-                                "Pmax = {P:,.0f} kN"),
+                                "Basınç: Qult / GS − W = {Qu:,.0f} / {FS:.2f} − {W:,.0f} = "
+                                "{Qa:,.0f} kN, Pmax = {P:,.0f} kN"),
     "res_seismic_uplift": ("Uplift: λt = {ts:.2f} (sand), {tc:.2f} (clay), ζ = {cy:.2f}; "
                            "Qs,t = {Qs:,.0f} kN, W = {W:,.0f} kN, Tall = Qs,t / {FS:.2f} + W = "
                            "{Ta:,.0f} kN",

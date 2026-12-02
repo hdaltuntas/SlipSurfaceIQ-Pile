@@ -171,3 +171,12 @@ def test_cfem_capacity_peak_before_the_search_limit_is_not_missed():
     assert result["Ls_design"] == 11.0
     assert result["check"]["status"] == "OK"
     assert analysis.check_length(10.0)["checks"]["capacity"]["status"] == "NOT OK"
+
+
+def test_automatic_socket_cfem_base_table_matches_checked_length():
+    cfg = default_config("socket")
+    cfg["socket"].update(Ls=0.0, base_design="cfem")
+    res = analyse_socket(cfg).results
+    assert res["Ls_check"] > 0
+    assert res["base"]["cfem"]["d"] == pytest.approx(min(1.0 + 0.4 * res["Ls_check"] / res["D"], 3.0))
+    assert res["base"]["cfem"]["qb"] == pytest.approx(res["qb_design"])

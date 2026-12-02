@@ -10,8 +10,8 @@ layers, `PileAnalysis.run()` works out
     * the shaft friction by every method — the clay methods side by side, the
       granular layers by K·σ'v·tan δ — and the base resistance by Meyerhof,
       Vesić and Janbu, and Meyerhof's SPT rule where blow counts are given
-    * the pile's weight, buoyant below the water table, taken off the ultimate
-      capacity: Qult,net = Qs + Qb − W, Qall = Qult,net / FS
+    * the pile's weight, buoyant below the water table, treated as an unfactored
+      dead load: Qult,net = Qs + Qb − W, Qall = Qult / FS − W, FS = Qult / (Qp + W)
     * the group efficiency by every method, block failure, and the capacity of
       the group
     * the settlement of one pile (Vesić) and of the group (equivalent raft,
@@ -307,11 +307,12 @@ class PileAnalysis:
                 methods[method] = {**got, "Qb": got["qb"] * self.area}
         else:
             sv = self._sigma_sand(z_tip)
+            sv_raw = out["sv"]
             out["sv_used"] = sv
             phi = layer["phi"]
             got = {"meyerhof": axial.tip_meyerhof(sv, phi),
-                   "vesic": axial.tip_vesic(sv, phi, layer["E"], layer["nu"]),
-                   "janbu": axial.tip_janbu(sv, phi, self.janbu_eta)}
+                   "vesic": axial.tip_vesic(sv_raw, phi, layer["E"], layer["nu"]),
+                   "janbu": axial.tip_janbu(sv_raw, phi, self.janbu_eta)}
             for method in TIP_METHODS:
                 methods[method] = {**got[method], "Qb": got[method]["qb"] * self.area}
         out["methods"] = methods
@@ -408,16 +409,16 @@ class PileAnalysis:
         return {"Bg": Bg, "Lg": Lg, "Qs": side, "W": W, "T_ult": side + W,
                 "T_all": side / self.FS_E_t + W}
 
-    def seismic(self, L: float, shaft: dict, Q_net: float,
-                Qg_net: float) -> Dict[str, Any]:
+    def seismic(self, L: float, shaft: dict, Q_ult: float, Qg_ult: float,
+                W_used: float) -> Dict[str, Any]:
         """The seismic checks for a pile of length L."""
         loads = self.pile_loads()
         P_max = max(p["P"] for p in loads)
         P_min = min(p["P"] for p in loads)
-        Q_all = Q_net / self.FS_E_c
+        Q_all = Q_ult / self.FS_E_c - W_used
         compression = {
             "P": P_max, "Q_all": Q_all, "allowable": self.FS_E_c,
-            "FS": Q_net / P_max if P_max > 0 else float("inf"),
+            "FS": Q_ult / (P_max + W_used) if P_max > 0 else float("inf"),
             "utilisation": P_max / Q_all if P_max > 0 and Q_all > 0
             else (0.0 if P_max <= 0 else float("inf")),
         }
@@ -432,10 +433,10 @@ class PileAnalysis:
         group_compression = None
         if self.n > 1:
             P_group = max(self.V_E, 0.0)
-            Qg_all = Qg_net / self.FS_E_c
+            Qg_all = Qg_ult / self.FS_E_c - self.n * W_used
             group_compression = {
                 "P": P_group, "Q_all": Qg_all, "allowable": self.FS_E_c,
-                "FS": Qg_net / P_group if P_group > 0 else float("inf"),
+                "FS": Qg_ult / (P_group + self.n * W_used) if P_group > 0 else float("inf"),
                 "utilisation": P_group / Qg_all if P_group > 0 and Qg_all > 0
                 else (0.0 if P_group <= 0 else float("inf")),
             }
@@ -465,7 +466,7 @@ class PileAnalysis:
         Qb = base["methods"][self.tip_method]["Qb"]
         Q_ult = Qs + Qb
         Q_net = Q_ult - W_used
-        Q_all = Q_net / self.FS
+        Q_all = Q_ult / self.FS - W_used
         Qp = self.Q / self.n
 
         combos = {}
@@ -487,21 +488,21 @@ class PileAnalysis:
         else:
             Qg_ult, governing = Q_eff, "efficiency"
         Qg_net = Qg_ult - self.n * W_used
-        Qg_all = Qg_net / self.FS
-        seismic = self.seismic(L, shaft, Q_net, Qg_net) if self.seismic_on else None
+        Qg_all = Qg_ult / self.FS - self.n * W_used
+        seismic = self.seismic(L, shaft, Q_ult, Qg_ult, W_used) if self.seismic_on else None
         return {
             "seismic": seismic,
             "L": L, "z_tip": self.top + L, "shaft": shaft, "base": base,
             "W": W, "W_used": W_used, "Qs": Qs, "Qb": Qb, "Q_ult": Q_ult,
             "Q_ult_net": Q_net, "Q_all": Q_all, "Q_pile": Qp,
-            "FS": Q_net / Qp if Qp > 0 else float("inf"),
+            "FS": Q_ult / (Qp + W_used) if Qp + W_used > 0 else float("inf"),
             "utilisation": Qp / Q_all if Q_all > 0 else float("inf"),
             "combos": combos,
             "group": {"eta": eta, "eta_used": chosen, "Q_eff": Q_eff, "block": block,
                       "Q_ult": Qg_ult, "Q_ult_net": Qg_net, "Q_all": Qg_all,
                       "governing": governing,
-                      "FS": Qg_net / self.Q, "utilisation": self.Q / Qg_all if Qg_all > 0
-                      else float("inf")},
+                      "FS": Qg_ult / (self.Q + self.n * W_used),
+                      "utilisation": self.Q / Qg_all if Qg_all > 0 else float("inf")},
         }
 
     # ------------------------------------------------------------------ settlement
@@ -521,7 +522,7 @@ class PileAnalysis:
         shortening = ev["Q_pile"] * self.raft_fraction * L / (self.area * 1000.0 * self.Ep)
         raft["shortening"] = shortening
         raft["total"] = raft["s"] + shortening
-        if emit_warnings and raft["reached_bottom"]:
+        if emit_warnings and self.n > 1 and raft["reached_bottom"]:
             self.warnings.append(message("warn_raft_bottom", depth=self.profile.depth))
         vesic = stl.vesic_group(single["s"], Bg, self.D)
 
@@ -530,9 +531,9 @@ class PileAnalysis:
             N60 = self.profile.average("N60", z_tip, z_tip + Bg, "granular")
             if math.isfinite(N60) and N60 > 0:
                 meyerhof = stl.meyerhof_group(self.Q / (Bg * Lg), Bg, L, N60)
-        values = {"raft": raft["total"], "vesic": vesic,
+        values = {"single": single["s"], "raft": raft["total"], "vesic": vesic,
                   "meyerhof": meyerhof["s"] if meyerhof else float("nan")}
-        method = self.group_settlement
+        method = "single" if self.n == 1 else self.group_settlement
         if not math.isfinite(values[method]):
             if emit_warnings:
                 self.warnings.append(message("warn_meyerhof_settlement"))

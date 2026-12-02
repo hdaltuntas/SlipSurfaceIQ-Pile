@@ -196,7 +196,9 @@ def pile_groups(lang: str = "en") -> List[Group]:
             _check("block", _t(lang, "block_label"), g["block"]),
         ], note=_t(lang, "group_note")),
         Group(_t(lang, "group_water"), [
-            _num("water_depth", _t(lang, "water_depth_label"), w["depth"], 0, 500, "m", 2, 0.1),
+            _check("water_dry", _t(lang, "water_dry_label"), w["depth"] is None),
+            _num("water_depth", _t(lang, "water_depth_label"), w["depth"], 0, 500, "m", 2, 0.1,
+                 when=[("water_dry", [False])]),
             _num("gamma_water", _t(lang, "gamma_w_label"), w["gamma_water"], 9, 11,
                  "kN/m³", 2, 0.01),
         ]),
@@ -243,7 +245,6 @@ def option_groups(lang: str = "en") -> List[Group]:
             _num("FS", _t(lang, "FS_label"), c["FS"], 1, 10, "", 2, 0.1),
             _num("s_allow", _t(lang, "s_allow_label"), c["s_allow"], 1, 500, "mm", 1, 5),
             _num("L_min", _t(lang, "L_min_label"), c["L_min"], 0.5, 100, "m", 2, 0.5),
-            _num("L_step", _t(lang, "L_step_label"), c["L_step"], 0.05, 5, "m", 2, 0.05),
         ], note=_t(lang, "criteria_note")),
     ]
 
@@ -471,7 +472,7 @@ _MAP = [("title", "project_info", "title"), ("analyst", "project_info", "analyst
     [("water_depth", "groundwater", "depth"), ("gamma_water", "groundwater", "gamma_water")] + \
     [(k, "options", k) for k in DEFAULT_CONFIG["options"]] + \
     [(k, "settlement", k) for k in DEFAULT_CONFIG["settlement"]] + \
-    [(k, "criteria", k) for k in DEFAULT_CONFIG["criteria"]] + \
+    [(k, "criteria", k) for k in DEFAULT_CONFIG["criteria"] if k != "L_step"] + \
     [({"D": "socket_D", "Ls": "socket_Ls", "top": "socket_top", "Q": "socket_Q"}.get(k, k),
       "socket", k) for k in DEFAULT_CONFIG["socket"]] + \
     [(SEISMIC_KEYS.get(k, k), "seismic", k) for k in DEFAULT_CONFIG["seismic"]]
@@ -503,6 +504,10 @@ def to_config(values: dict) -> Dict[str, Any]:
                 cfg[section][key] = _s(values, flat, default, _ALLOWED.get(flat))
         elif flat in _INTEGERS:
             cfg[section][key] = int(round(_f(values, flat, default)))
+        elif flat == "water_depth" and (
+                _b(values, "water_dry", False)
+                or ("water_depth" in values and values["water_depth"] is None)):
+            cfg[section][key] = None
         else:
             cfg[section][key] = _f(values, flat, default)
     cfg["soil_profile"] = read_soil_profile(values)
@@ -517,7 +522,13 @@ def from_config(cfg: dict, base: Optional[dict] = None) -> Dict[str, Any]:
     values = dict(base) if base is not None else defaults()
     for flat, section, key in _MAP:
         if key in (cfg.get(section) or {}):
-            values[flat] = cfg[section][key]
+            if flat == "water_depth":
+                depth = cfg[section][key]
+                values["water_dry"] = depth is None
+                values["water_depth"] = (DEFAULT_CONFIG["groundwater"]["depth"]
+                                         if depth is None else depth)
+            else:
+                values[flat] = cfg[section][key]
     if cfg.get("soil_profile"):
         layer_defaults = DEFAULT_CONFIG["soil_profile"][0]
         values["soil_profile"] = [{**layer_defaults, **layer} for layer in cfg["soil_profile"]
