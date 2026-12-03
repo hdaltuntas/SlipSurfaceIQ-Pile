@@ -23,6 +23,7 @@ This module does not depend on the window, and is tested directly.
 from __future__ import annotations
 
 import copy
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional
 
@@ -57,7 +58,9 @@ def check_project(data) -> Dict[str, Any]:
 
     Only files of this program's format and version are accepted; the
     configuration must pass the engine's own validation (unknown fields,
-    invalid choices and out-of-range values are refused).
+    invalid choices and out-of-range values are refused). Borehole logs are
+    validated by the same engine path, so a log-specific rock socket is
+    checked before any interface value is read from the file.
     """
     from .project import normalize
 
@@ -65,7 +68,62 @@ def check_project(data) -> Dict[str, Any]:
             or str(data.get("version")) != FILE_VERSION:
         raise ValueError("not a project file")
     config = {key: value for key, value in data.items() if key not in PROJECT_PARTS}
+    if "boreholes" in data:
+        config["boreholes"] = data["boreholes"]
     return normalize(config)
+
+
+def check_study(study) -> None:
+    """Validate the study block of a project file, refusing silent fallbacks."""
+    if study is None:
+        return
+    if not isinstance(study, dict):
+        raise ValueError("study: must be an object")
+    extra = set(study) - {"method", "n", "seed", "variables"}
+    if extra:
+        raise ValueError(f"study: unknown field(s): {', '.join(sorted(extra))}")
+    from .study import DISTRIBUTIONS, METHODS, StudyVariable
+
+    if "method" in study and study["method"] not in METHODS:
+        raise ValueError(f"study.method: must be one of {', '.join(METHODS)}")
+    for key, lo, hi in (("n", 3, 100000), ("seed", 0, 10 ** 6)):
+        if key in study:
+            value = study[key]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                    or not math.isfinite(value) or not float(value).is_integer():
+                raise ValueError(f"study.{key}: must be a whole number")
+            if not lo <= int(value) <= hi:
+                raise ValueError(f"study.{key}: must be between {lo} and {hi}")
+    variables = study.get("variables", [])
+    if not isinstance(variables, list):
+        raise ValueError("study.variables: must be a list")
+    allowed = {"path", "label", "mode", "min", "max", "dist", "mean", "cov", "n_points"}
+    for index, spec in enumerate(variables):
+        path = f"study.variables[{index}]"
+        if not isinstance(spec, dict):
+            raise ValueError(f"{path}: must be an object")
+        extra = set(spec) - allowed
+        if extra:
+            raise ValueError(f"{path}: unknown field(s): {', '.join(sorted(extra))}")
+        if not str(spec.get("path") or "").strip():
+            raise ValueError(f"{path}.path: must be nonempty")
+        if "mode" in spec and spec["mode"] not in ("range", "dist"):
+            raise ValueError(f"{path}.mode: must be range or dist")
+        if "dist" in spec and spec["dist"] not in DISTRIBUTIONS:
+            raise ValueError(f"{path}.dist: must be one of {', '.join(DISTRIBUTIONS)}")
+        for key in ("min", "max", "mean", "cov"):
+            if key in spec:
+                value = spec[key]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                        or not math.isfinite(value):
+                    raise ValueError(f"{path}.{key}: must be a finite number")
+        if "n_points" in spec:
+            value = spec["n_points"]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                    or not math.isfinite(value) or not float(value).is_integer() \
+                    or value < 2:
+                raise ValueError(f"{path}.n_points: must be a whole number of at least 2")
+        StudyVariable.from_dict(spec)     # the same parser the runner uses
 
 
 def _t(lang: str, key: str) -> str:
@@ -511,6 +569,9 @@ def to_config(values: dict) -> Dict[str, Any]:
         else:
             cfg[section][key] = _f(values, flat, default)
     cfg["soil_profile"] = read_soil_profile(values)
+    if values.get("pile_type"):
+        from .project import pile_type_of
+        cfg["pile_type"] = pile_type_of(values["pile_type"])
     return cfg
 
 

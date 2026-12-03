@@ -86,6 +86,52 @@ def test_every_method_combination_is_reported():
                                                    + a.results["base"]["methods"][tip]["Qb"])
 
 
+def test_spt_capacity_is_not_invented_for_cohesive_soil():
+    cfg = one_layer("cohesive", cu=50.0)
+    res = analyse(cfg, with_length=False).results
+    assert math.isnan(res["shaft"]["Qs_spt"])
+    assert math.isnan(res["base"]["Qb_spt"])
+    assert not any(w[0] == "warn_spt_bored" for w in res["warnings"])
+
+
+def test_spt_capacity_stays_available_for_a_granular_pile():
+    cfg = one_layer("granular", phi=32.0, N60=20.0)
+    res = analyse(cfg, with_length=False).results
+    assert math.isfinite(res["shaft"]["Qs_spt"])
+    assert math.isfinite(res["base"]["Qb_spt"])
+    assert any(w[0] == "warn_spt_bored" for w in res["warnings"])
+
+
+def test_a_mixed_profile_does_not_report_a_partial_spt_shaft():
+    cfg = one_layer("granular", phi=32.0, N60=20.0)
+    sand = cfg["soil_profile"][0]
+    clay = {**sand, "name": "Clay", "behaviour": "cohesive", "phi": 22.0,
+            "cu": 40.0, "N60": 0.0}
+    cfg["soil_profile"] = [{**clay, "thickness": 10.0}, {**sand, "thickness": 20.0}]
+    cfg["pile"]["L"] = 25.0
+    res = analyse(cfg, with_length=False).results
+    assert math.isnan(res["shaft"]["Qs_spt"])
+    assert math.isfinite(res["base"]["Qb_spt"])
+
+
+def test_lambda_uses_the_pile_penetration_not_the_tip_depth(monkeypatch):
+    from slipsurface.pile import axial
+
+    seen = []
+    real = axial.lambda_factor
+
+    def recorded(penetration):
+        seen.append(penetration)
+        return real(penetration)
+
+    monkeypatch.setattr(axial, "lambda_factor", recorded)
+    cfg = one_layer("cohesive")
+    cfg["pile"].update(top=5.0, L=15.0)
+    cfg["options"]["clay_method"] = "lambda"
+    analyse(cfg, with_length=False)
+    assert seen and all(penetration == pytest.approx(15.0) for penetration in seen)
+
+
 def test_the_group_takes_the_smaller_of_efficiency_and_block():
     res = analyse(DEFAULT_CONFIG).results
     group = res["group"]

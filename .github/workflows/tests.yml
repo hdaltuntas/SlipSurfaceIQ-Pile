@@ -12,7 +12,20 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} · Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.12"
+          - os: macos-latest
+            python: "3.12"
     env:
       QT_QPA_PLATFORM: offscreen
       MPLBACKEND: Agg
@@ -20,15 +33,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Install Qt runtime and Python packages
+          python-version: ${{ matrix.python }}
+      - name: Install Qt runtime (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libopengl0 libxcb-cursor0
-          python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Install Python packages
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
       - name: Byte-compile every source
         run: python -m compileall -q main.py slipsurface
       - name: Lint
         run: ruff check main.py slipsurface tests
-      - name: Run the test suite
-        run: python -m pytest -q
+      - name: Run the test suite (calculations, forms, reports)
+        run: python -m pytest -q -m "not desktop"
+      - name: Run the desktop test suite (offscreen Qt)
+        run: python -m pytest -q -m desktop

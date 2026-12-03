@@ -1,9 +1,11 @@
 """The bridge between the interface values and the design engine."""
+import copy
 import json
 
 import pytest
 
-from slipsurface.pile import design_forms
+from slipsurface import pile
+from slipsurface.pile import design_forms, forms
 from slipsurface.pile.session import Session
 
 
@@ -62,7 +64,6 @@ def test_old_project_files_without_logs_still_open():
 
 
 def test_borehole_payload_reports_per_log_status_and_handles_sockets():
-    from slipsurface import pile
     payload = Session(lang="en").analyse_boreholes(values())
     log_table = payload["tables"][1]
     statuses = [row["cells"][4] for row in log_table["rows"]]
@@ -77,3 +78,48 @@ def test_borehole_payload_reports_per_log_status_and_handles_sockets():
     socket_payload = design_forms.borehole_payload(socket_env, "en", {})
     assert len(socket_payload["tables"][1]["rows"]) == 2
     assert all(row["cells"][4] in ("OK", "NOT OK") for row in socket_payload["tables"][1]["rows"])
+
+
+def test_socket_logs_and_pile_type_survive_a_project_round_trip():
+    cfg = pile.default_config("socket")
+    cfg["boreholes"] = [
+        {"name": "BH-1", "soil_profile": copy.deepcopy(cfg["soil_profile"]),
+         "groundwater": {"depth": 2.0},
+         "socket": {"rock_depth": 10.0, "qu": 25.0, "RQD": 80.0}},
+        {"name": "BH-2", "soil_profile": copy.deepcopy(cfg["soil_profile"]),
+         "groundwater": {"depth": 3.0},
+         "socket": {"rock_depth": 14.0, "qu": 18.0, "RQD": 55.0}},
+    ]
+    data = {"format": forms.FILE_FORMAT, "version": forms.FILE_VERSION, **cfg}
+    session = Session()
+    loaded = session.load_project(data)["values"]
+    assert loaded["pile_type"] == "socket"
+    assert loaded["borehole_sockets"]["BH-1"]["qu"] == 25.0
+    assert design_forms.read_boreholes(loaded)[0]["socket"]["rock_depth"] == 10.0
+    assert design_forms.design_config(loaded, True)["pile_type"] == "socket"
+
+    saved = json.loads(json.dumps(session.project_file(loaded)))
+    assert saved["pile_type"] == "socket"
+    logs = {log["name"]: log for log in saved["boreholes"]}
+    assert logs["BH-1"]["socket"]["qu"] == 25.0
+    assert logs["BH-2"]["socket"]["rock_depth"] == 14.0
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda data: data["boreholes"][0]["groundwater"].__setitem__("depth", "abc"),
+    lambda data: data["boreholes"][0]["soil_profile"][0].__setitem__("bogus", 1),
+    lambda data: data["optimizer"].__setitem__("L_min", "abc"),
+    lambda data: data["optimizer"].__setitem__("mode", "nonsense"),
+    lambda data: data["spt"].__setitem__("boreholes", "oops"),
+    lambda data: data["spt"]["boreholes"][0]["records"][0].__setitem__("depth", "x"),
+    lambda data: data["study"].__setitem__("n", "200"),
+    lambda data: data["study"].__setitem__("method", "nonsense"),
+])
+def test_invalid_project_blocks_are_refused_instead_of_silently_replaced(mutate):
+    session = Session()
+    values = session.meta()["defaults"]
+    values["study_variables"] = [{"path": "loading.Q", "mode": "range", "min": 1, "max": 2}]
+    data = json.loads(json.dumps(session.project_file(values)))
+    mutate(data)
+    with pytest.raises(ValueError):
+        session.load_project(data)

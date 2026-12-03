@@ -273,8 +273,11 @@ class PileAnalysis:
             if layer["behaviour"] == "cohesive":
                 cohesive = True
                 for method in CLAY_METHODS:
-                    row[method] = self._unit_clay(method, layer, sv, z_tip)
-                row["spt"] = row[self.clay_method]
+                    row[method] = self._unit_clay(method, layer, sv, L)
+                # Meyerhof's SPT rule applies to granular soils only; a clay
+                # layer cannot stand in for it with the selected clay method.
+                spt_ok = False
+                row["spt"] = float("nan")
             else:
                 value = self._unit_sand(layer, z)
                 row["sv_used"] = self._sigma_sand(z)
@@ -317,12 +320,9 @@ class PileAnalysis:
                 methods[method] = {**got[method], "Qb": got[method]["qb"] * self.area}
         out["methods"] = methods
         spt = float("nan")
-        if self.spt_on:
-            if layer["behaviour"] == "cohesive":
-                spt = methods[self.tip_method]["qb"]
-            elif layer["N60"] > 0:
-                embedment = z_tip - max(layer["top"], self.top)
-                spt = axial.tip_spt(layer["N60"], embedment, self.D)["qb"]
+        if self.spt_on and layer["behaviour"] != "cohesive" and layer["N60"] > 0:
+            embedment = z_tip - max(layer["top"], self.top)
+            spt = axial.tip_spt(layer["N60"], embedment, self.D)["qb"]
         out["qb_spt"] = spt
         out["Qb_spt"] = spt * self.area if math.isfinite(spt) else float("nan")
         return out

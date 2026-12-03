@@ -317,6 +317,7 @@ def to_soil_values(values: dict, result, lang: str = "en") -> dict:
 def to_borehole_values(values: dict, result) -> dict:
     """The current values with every derived log in the borehole tables."""
     out = dict(values)
+    out.pop("borehole_sockets", None)     # the logs are replaced, not edited
     logs, layers = [], []
     for profile in profiles_of(result):
         dry = profile.water_depth is None
@@ -358,14 +359,96 @@ def read_project_block(data: dict, values: dict) -> dict:
             water = hole.get("water_depth")
             logs.append({"name": name, "water_depth": 0.0 if water is None else float(water),
                          "dry": water is None,
-                         "energy_ratio": float(hole.get("energy_ratio", 60.0)),
-                         "borehole_diameter": float(hole.get("borehole_diameter", 100.0)),
+                         "energy_ratio": float(hole.get("energy_ratio") or 60.0),
+                         "borehole_diameter": float(hole.get("borehole_diameter") or 100.0),
                          "liner": bool(hole.get("liner", True))})
             for record in hole.get("records") or []:
                 if isinstance(record, dict):
                     records.append({"borehole": name, **record})
         out["spt_logs"], out["spt_records"] = logs, records
     return out
+
+
+def check_project_block(data: dict) -> None:
+    """Validate the SPT block of a project file before it is read."""
+    block = data.get("spt")
+    if block is None:
+        return
+    if not isinstance(block, dict):
+        raise ValueError("spt: must be an object")
+    allowed = {key[4:] for key in SPT_DEFAULTS} | {"boreholes"}
+    extra = set(block) - allowed
+    if extra:
+        raise ValueError(f"spt: unknown field(s): {', '.join(sorted(extra))}")
+    for key, lo, hi in (("tolerance", 0.0, 500.0), ("min_n_difference", 0.0, 100.0),
+                        ("min_thickness", 0.0, 20.0)):
+        if key not in block:
+            continue
+        value = block[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value):
+            raise ValueError(f"spt.{key}: must be a finite number")
+        if not lo <= value <= hi:
+            raise ValueError(f"spt.{key}: must be between {lo:g} and {hi:g}")
+    if "apply_log" in block and not isinstance(block["apply_log"], str):
+        raise ValueError("spt.apply_log: must be a borehole name")
+    holes = block.get("boreholes", [])
+    if not isinstance(holes, list):
+        raise ValueError("spt.boreholes: must be a list")
+    hole_keys = {"name", "water_depth", "energy_ratio", "borehole_diameter", "liner",
+                 "records"}
+    record_keys = {"depth", "N", "uscs"} | set(LAB_COLUMNS)
+    seen = set()
+    for index, hole in enumerate(holes):
+        path = f"spt.boreholes[{index}]"
+        if not isinstance(hole, dict):
+            raise ValueError(f"{path}: must be an object")
+        extra = set(hole) - hole_keys
+        if extra:
+            raise ValueError(f"{path}: unknown field(s): {', '.join(sorted(extra))}")
+        name = str(hole.get("name") or "").strip()
+        if not name or name in seen:
+            raise ValueError(f"{path}.name: must be nonempty and unique")
+        seen.add(name)
+        if "liner" in hole and not isinstance(hole["liner"], bool) \
+                and hole["liner"] not in (0, 1):
+            raise ValueError(f"{path}.liner: must be true or false")
+        for key, minimum in (("water_depth", 0.0), ("energy_ratio", 0.0),
+                             ("borehole_diameter", 0.0)):
+            if key not in hole or hole[key] is None:
+                continue
+            value = hole[key]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                    or not math.isfinite(value) or value < minimum:
+                raise ValueError(f"{path}.{key}: must be a finite number >= {minimum:g}")
+        records = hole.get("records", [])
+        if not isinstance(records, list):
+            raise ValueError(f"{path}.records: must be a list")
+        for j, record in enumerate(records):
+            spot = f"{path}.records[{j}]"
+            if not isinstance(record, dict):
+                raise ValueError(f"{spot}: must be an object")
+            extra = set(record) - record_keys
+            if extra:
+                raise ValueError(f"{spot}: unknown field(s): {', '.join(sorted(extra))}")
+            for key, minimum in (("depth", 0.0), ("N", 0.0)):
+                if key not in record:
+                    raise ValueError(f"{spot}.{key}: is required")
+                value = record[key]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                        or not math.isfinite(value) or value < minimum:
+                    raise ValueError(f"{spot}.{key}: must be a finite number >= {minimum:g}")
+            if "uscs" in record and record["uscs"] is not None \
+                    and not isinstance(record["uscs"], str):
+                raise ValueError(f"{spot}.uscs: must be text")
+            for key in LAB_COLUMNS:
+                if key in record and record[key] is not None:
+                    value = record[key]
+                    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                            or not math.isfinite(value):
+                        raise ValueError(f"{spot}.{key}: must be a finite number")
+    if holes:
+        read_holes(read_project_block({"spt": block}, {}))
 
 
 # --------------------------------------------------------------------------- #

@@ -234,7 +234,15 @@ def defaults() -> Dict[str, Any]:
 # --------------------------------------------------------------------------- #
 
 def read_boreholes(values: dict, lang: str = "en") -> List[dict]:
-    """Engine ``boreholes`` logs from the two tables (logs without layers dropped)."""
+    """Engine ``boreholes`` logs from the two tables (logs without layers dropped).
+
+    Log-specific rock properties are not editable in the tables, so a project
+    loaded from a file keeps them in ``borehole_sockets`` and they are attached
+    again here by borehole name.
+    """
+    from .project import BOREHOLE_SOCKET_KEYS
+
+    sockets = values.get("borehole_sockets") or {}
     logs = []
     names = []
     for row in values.get("borehole_logs") or []:
@@ -261,8 +269,14 @@ def read_boreholes(values: dict, lang: str = "en") -> List[dict]:
     for log in logs:
         profile = forms.read_soil_profile({"soil_profile": log["rows"]})
         if profile:
-            out.append({"name": log["name"], "soil_profile": profile,
-                        "groundwater": log["groundwater"]})
+            clean = {"name": log["name"], "soil_profile": profile,
+                     "groundwater": log["groundwater"]}
+            socket = sockets.get(log["name"])
+            if isinstance(socket, dict):
+                kept = {key: socket[key] for key in BOREHOLE_SOCKET_KEYS if key in socket}
+                if kept:
+                    clean["socket"] = kept
+            out.append(clean)
     return out
 
 
@@ -298,6 +312,18 @@ def boreholes_to_rows(logs: list) -> tuple:
     return log_rows, layer_rows
 
 
+def borehole_sockets(logs: list) -> Dict[str, dict]:
+    """The per-log rock properties of engine ``boreholes``, by borehole name."""
+    sockets = {}
+    for log in logs or []:
+        if not isinstance(log, dict) or not isinstance(log.get("socket"), dict):
+            continue
+        name = str(log.get("name") or "").strip()
+        if name:
+            sockets[name] = copy.deepcopy(log["socket"])
+    return sockets
+
+
 def project_block(values: dict) -> Dict[str, Any]:
     """The extra project-file content: borehole logs and optimisation settings."""
     block: Dict[str, Any] = {"optimizer": {key[4:]: values.get(key, default)
@@ -311,10 +337,56 @@ def project_block(values: dict) -> Dict[str, Any]:
     return block
 
 
+def check_project_block(data: dict) -> None:
+    """Validate the optimisation settings of a project file.
+
+    Invalid values are refused rather than silently replaced by the defaults
+    when the interface later reads them.
+    """
+    optimizer = data.get("optimizer")
+    if optimizer is None:
+        return
+    if not isinstance(optimizer, dict):
+        raise ValueError("optimizer: must be an object")
+    allowed = {key[4:] for key in OPT_DEFAULTS}
+    extra = set(optimizer) - allowed
+    if extra:
+        raise ValueError(f"optimizer: unknown field(s): {', '.join(sorted(extra))}")
+    if "mode" in optimizer and optimizer["mode"] not in OPT_MODES:
+        raise ValueError(f"optimizer.mode: must be one of {', '.join(OPT_MODES)}")
+    if "use_boreholes" in optimizer and not isinstance(optimizer["use_boreholes"], bool) \
+            and optimizer["use_boreholes"] not in (0, 1):
+        raise ValueError("optimizer.use_boreholes: must be true or false")
+    for key in ("L_min", "L_max", "D_min", "D_max", "cost_a", "cost_b"):
+        if key not in optimizer:
+            continue
+        value = optimizer[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                or not math.isfinite(value):
+            raise ValueError(f"optimizer.{key}: must be a finite number")
+    L_min = optimizer.get("L_min", OPT_DEFAULTS["opt_L_min"])
+    L_max = optimizer.get("L_max", OPT_DEFAULTS["opt_L_max"])
+    D_min = optimizer.get("D_min", OPT_DEFAULTS["opt_D_min"])
+    D_max = optimizer.get("D_max", OPT_DEFAULTS["opt_D_max"])
+    if L_min <= 0 or L_max <= 0 or L_min > L_max:
+        raise ValueError("optimizer: the length bounds must satisfy 0 < L_min <= L_max")
+    if D_min <= 0 or D_max <= 0 or D_min > D_max:
+        raise ValueError("optimizer: the diameter bounds must satisfy 0 < D_min <= D_max")
+    for key in ("cost_a", "cost_b"):
+        if optimizer.get(key, OPT_DEFAULTS[f"opt_{key}"]) < 0:
+            raise ValueError(f"optimizer.{key}: must not be negative")
+
+
 def read_project_block(data: dict, values: dict) -> dict:
     out = dict(values)
-    if isinstance(data.get("boreholes"), list) and data["boreholes"]:
-        out["borehole_logs"], out["borehole_layers"] = boreholes_to_rows(data["boreholes"])
+    boreholes = data.get("boreholes")
+    if isinstance(boreholes, list) and boreholes:
+        out["borehole_logs"], out["borehole_layers"] = boreholes_to_rows(boreholes)
+        sockets = borehole_sockets(boreholes)
+        if sockets:
+            out["borehole_sockets"] = sockets
+        else:
+            out.pop("borehole_sockets", None)
     optimizer = data.get("optimizer")
     if isinstance(optimizer, dict):
         for key in OPT_DEFAULTS:

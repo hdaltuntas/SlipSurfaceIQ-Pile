@@ -14,6 +14,8 @@ from slipsurface.desktop.app import MainWindow, Workspace, _conditions_match, _t
 from slipsurface.desktop.theme import stylesheet
 from slipsurface.desktop.widgets import section_title, workspace_title
 
+pytestmark = pytest.mark.desktop
+
 
 @pytest.fixture
 def window():

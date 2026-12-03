@@ -366,6 +366,15 @@ class Session:
             raise ValueError(self._say("err_bad_values", e=self._explain(exc))) from exc
         except ValueError as exc:
             raise ValueError(self._say("err_bad_file")) from exc
-        values = forms.from_config({**data, **config}, self._defaults())
-        values = design_forms.read_project_block(data, values)
+        try:
+            forms.check_study(data.get("study"))
+            design_forms.check_project_block(data)
+            spt_forms.check_project_block(data)
+        except (PileError, ValueError, TypeError) as exc:
+            raise ValueError(self._say("err_bad_values", e=self._explain(exc))) from exc
+        merged = {**data, **config}
+        values = forms.from_config(merged, self._defaults())
+        if "pile_type" in data:
+            values["pile_type"] = config["pile_type"]
+        values = design_forms.read_project_block(merged, values)
         return {"ok": True, "values": spt_forms.read_project_block(data, values)}

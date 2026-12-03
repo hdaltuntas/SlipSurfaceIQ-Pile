@@ -68,7 +68,9 @@ An invalid or missing active check cannot be discarded to obtain a favorable bor
 
 ## 5. Input and optimization contracts
 
-The normalizer validates explicitly supplied values instead of replacing bad method names, dropping invalid layers or rounding fractional pile counts. Numeric configuration inputs must be finite. An explicit empty profile/log list is an error. `groundwater.depth=None` is the supported dry-state representation.
+The normalizer validates explicitly supplied values instead of replacing bad method names, dropping invalid layers or rounding fractional pile counts. Numeric configuration inputs must be finite. An explicit empty profile/log list is an error. `groundwater.depth=None` is the supported dry-state representation. The project-file reader applies the same contract to the study, optimisation, SPT and per-log borehole blocks, so a bad block is refused instead of silently falling back to a default.
+
+Meyerhof's SPT rule is reported only where it applies: granular layers. A cohesive shaft layer or a cohesive tip returns no SPT shaft/base capacity (`NaN`) instead of reusing the selected clay or tip method value, and the bored-pile SPT warning is issued only when an SPT capacity was actually computed.
 
 SPT input checks include finite measurements and options, compatible coincident classifications within a log, positive sample depth, nonnegative blow counts, valid classification/behavior names and compatible laboratory ranges. Positive measured clay strengths are preserved even below 5 kPa; only the low-strength correlation is subject to the warned 5 kPa floor.
 
