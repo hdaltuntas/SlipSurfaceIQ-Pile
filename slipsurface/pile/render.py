@@ -26,8 +26,8 @@ from .plotting import (  # noqa: E402
     available_figures,
 )
 
-#: Resolution of the PNGs (enough for the screen, and used by the report)
-DPI = 130
+#: Resolution of the PNGs (crisp on a high-density screen and in print)
+DPI = 160
 
 #: The study figures
 STUDY_VIEWS = ["oat", "hist", "scatter", "tornado"]
@@ -40,7 +40,7 @@ __all__ = ["DPI", "PLOT_KEYS", "SOCKET_PLOT_KEYS", "STUDY_VIEWS", "figure_to_png
 def figure_to_png(fig: Figure, dpi: int = DPI) -> bytes:
     """The figure as PNG bytes."""
     buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight",
+    fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", pad_inches=0.05,
                 facecolor=fig.get_facecolor())
     return buf.getvalue()
 

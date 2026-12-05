@@ -145,12 +145,18 @@ def test_spt_and_optimisation_sections(tmp_path):
     assert "Design optimisation" in html and "Shortest safe length" in html
 
 
-@pytest.mark.parametrize("ext, magic", [("pdf", b"%PDF-"), ("docx", b"PK"), ("html", b"<html")])
-def test_every_format(tmp_path, socket, ext, magic):
-    path = tmp_path / f"r.{ext}"
-    report.export_report(str(path), analysis=pile.analyse(envelope_config(), with_length=False),
-                         socket=socket)
-    assert path.read_bytes()[:len(magic)] == magic
+def test_the_only_report_format_is_pdf(tmp_path, socket):
+    from slipsurface.pile.session import Session
+
+    path = tmp_path / "r.pdf"
+    report.export_pdf(str(path), analysis=pile.analyse(envelope_config(), with_length=False),
+                      socket=socket)
+    assert path.read_bytes()[:5] == b"%PDF-"
+    assert not hasattr(report, "export_html")
+    assert not hasattr(report, "export_docx")
+    assert not hasattr(report, "export_report")
+    with pytest.raises(ValueError, match="PDF only"):
+        Session().report("html", str(tmp_path / "r.html"))
 
 
 # ------------------------------------------------------------------ figures

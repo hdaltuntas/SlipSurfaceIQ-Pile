@@ -20,7 +20,6 @@ the primary PySide6 binding dependency and the developer tools listed in
 | ReportLab | BSD-style ReportLab license | PDF reports | https://pypi.org/project/reportlab/ |
 | PySide6 Essentials | LGPLv3 / GPLv2 / GPLv3 / commercial | Native desktop GUI | https://doc.qt.io/qtforpython-6/ |
 | Shiboken6 | LGPLv3 / GPLv3 / commercial | Qt/Python binding layer | https://doc.qt.io/qtforpython-6/ |
-| python-docx | MIT | Word documents | https://github.com/python-openxml/python-docx/blob/master/LICENSE |
 | openpyxl | MIT | Excel files | https://pypi.org/project/openpyxl/ |
 | pytest (development) | MIT | Tests | https://github.com/pytest-dev/pytest/blob/main/LICENSE |
 | Ruff (development) | MIT | Source linting | https://github.com/astral-sh/ruff/blob/main/LICENSE |

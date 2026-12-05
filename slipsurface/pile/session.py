@@ -335,17 +335,15 @@ class Session:
 
     # ================================================================== report
     def report(self, fmt: str, path: str, target: str = "analysis") -> str:
-        """Writes the calculation report (always in English) in the chosen format.
+        """Writes the calculation report (always in English) as a PDF.
 
         ``target`` names the result: ``analysis`` (the pile, with the rock
         socket and the study when they were run), ``socket``, ``boreholes``,
-        ``optimizer`` or ``spt``.
+        ``optimizer`` or ``spt``. PDF is the only report format.
         """
-        writer = {"pdf": report.export_pdf, "html": report.export_html,
-                  "docx": report.export_docx}.get(fmt)
-        if writer is None:
-            raise ValueError(f"unknown report format: {fmt}")
-        writer(path, **self._report_contents(target))
+        if fmt != "pdf":
+            raise ValueError(f"the report is written as PDF only, not {fmt}")
+        report.export_pdf(path, **self._report_contents(target))
         return path
 
     # ================================================================== project files

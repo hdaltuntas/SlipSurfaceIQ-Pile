@@ -53,7 +53,7 @@ Package layout
     i18n           every text of the program, in English and Turkish
     summary        results as text, cards and tables
     plotting, study_plots, plot_style, render   figures
-    report, pdf    the calculation report, always in English: PDF, DOCX, HTML
+    report, pdf    the calculation report, always in English and only as PDF
   interface
     forms          the input schema and its readers
     design_forms   borehole and optimisation inputs and results

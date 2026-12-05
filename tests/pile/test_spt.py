@@ -331,7 +331,7 @@ def test_the_report_shows_where_each_value_came_from(tmp_path):
     assert "Soil profile from the SPT boreholes" in html
     assert "Hatanaka &amp; Uchida (1996)" in html and "measured, mean of 2" in html
     out = tmp_path / "r.pdf"
-    report.export_report(str(out), analysis=result, spt=prof)
+    report.export_pdf(str(out), analysis=result, spt=prof)
     assert out.read_bytes()[:5] == b"%PDF-"
 
 

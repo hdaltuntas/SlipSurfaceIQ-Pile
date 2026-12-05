@@ -26,7 +26,6 @@ dependencies = [
     "matplotlib>=3.7,<4",
     "reportlab>=4.0,<5",
     "PySide6-Essentials>=6.6,<7",
-    "python-docx>=1.1,<2",
     "openpyxl>=3.1,<4",
 ]
 

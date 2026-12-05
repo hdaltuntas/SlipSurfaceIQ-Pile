@@ -116,5 +116,5 @@ def test_a_socket_alone_can_be_reported(tmp_path):
     from slipsurface.pile import report
     from slipsurface.pile.socket import analyse_socket
     socket = analyse_socket(project.default_config("socket"))
-    report.export_report(str(tmp_path / "r.pdf"), socket=socket)
+    report.export_pdf(str(tmp_path / "r.pdf"), socket=socket)
     assert (tmp_path / "r.pdf").read_bytes()[:5] == b"%PDF-"

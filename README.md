@@ -34,8 +34,9 @@ right. The header actions run the analyses:
 The **SPT** tab derives soil layers from SPT records and copies them into the
 soil layers or the borehole logs. The interface is Turkish or English and can
 be switched at any time without losing inputs or results. Projects are saved
-and opened as JSON; the calculation report is exported as PDF and is always
-in English.
+and opened as JSON; the calculation report is exported **only as PDF** and is
+always in English. Its figures use the same clean, annotated style as the
+window, with the governing values written beside the curves.
 
 ![Borehole envelope](docs/screenshots/pile-boreholes.png)
 
@@ -103,7 +104,8 @@ python -m slipsurface.pile optimize project.json --cost --boreholes -o design.pd
 ```
 
 Without a command, `python -m slipsurface.pile` opens the window. Reports are
-written as PDF, DOCX or HTML, by the extension given to `-o`.
+written as PDF only; `-o` names the PDF file (a `.pdf` suffix is added when
+none is given).
 
 As a library:
 

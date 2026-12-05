@@ -64,22 +64,28 @@ SOCKET_BASE_DESIGN = ["none", "min", "mean"] + SOCKET_BASE_METHODS
 MODULUS_METHODS = ["rqd", "gsi", "direct"]
 
 # --- Figure themes ---------------------------------------------------------
-#: "dark" for the screen, "paper" for the report: background, ink and accents
+#: "dark" for the screen (the window's Nordic palette), "paper" for the
+#: report.  ``grid`` is a softer line than ``border``; ``accent_soft`` is the
+#: translucent wash used for safe zones and highlights.
 THEMES = {
-    "dark": dict(bg="#262624", panel="#30302E", fg="#F5F4ED", fg_dim="#A6A39A",
-                 border="#4A4944", muted="#6B6A64", accent="#9BBA78"),
-    "paper": dict(bg="#FFFFFF", panel="#FFFFFF", fg="#141413", fg_dim="#73726C",
-                  border="#E3E0D5", muted="#B7B4AA", accent="#5B7A3A"),
+    "dark": dict(bg="#2B303B", panel="#333B48", fg="#EDF1F7", fg_dim="#B5C1CE",
+                 border="#4E5B6B", grid="#3D4857", muted="#7C8A9A",
+                 accent="#8FC9C3", accent_soft="#385960"),
+    "paper": dict(bg="#FFFFFF", panel="#FCFCFB", fg="#1D2733", fg_dim="#5C6976",
+                  border="#DCE2E8", grid="#EDF1F4", muted="#9AA6B2",
+                  accent="#2F7E8A", accent_soft="#E7F2F1"),
 }
 
-# Semantic colours: the same quantity is the same colour in every figure;
-# terracotta marks the capacity.
+# Semantic colours: the same quantity is the same colour in every figure.
+# The palette is muted enough for dense engineering drawings, but the
+# contrast between capacity (coral), allowable (teal) and design (green)
+# stays easy to read when printed in grey.
 PLOT_PALETTE = dict(
-    shaft="#5B8DB8", base="#8C6BB1", weight="#D9A55B",
-    ultimate="#C6613F", allowable="#4E9A8A", applied="#B0413E", design="#5E8C4A",
-    water="#6FA8C7", pile="#8A8680", cap="#6B6A64", stress="#A26A12",
-    limit="#A26A12", block="#B0413E", settlement="#5B8DB8", rock="#9A938A",
-    consolidation="#8C6BB1", elastic="#D9A55B",
+    shaft="#3E7CB1", base="#7E6BAA", weight="#D9A55B",
+    ultimate="#D26A4A", allowable="#2F9E8F", applied="#C4453D", design="#4C8C4A",
+    water="#4FA3C7", pile="#8C949C", cap="#5C6670", stress="#C07C2A",
+    limit="#B77818", block="#C4453D", settlement="#3E7CB1", rock="#9A938A",
+    consolidation="#7E6BAA", elastic="#D9A55B",
 )
 
 #: One colour per method, so a method keeps its colour in every figure.

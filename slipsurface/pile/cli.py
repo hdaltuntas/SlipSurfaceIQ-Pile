@@ -29,7 +29,7 @@ def main(argv=None) -> int:
     run = sub.add_parser("run", help="analyse a project file and print the results")
     run.add_argument("project", help="path to a project file (.json)")
     run.add_argument("-o", "--out", default=None,
-                     help="write a report here (.pdf / .html / .docx)")
+                     help="write the PDF report here (.pdf)")
     run.add_argument("--lang", default="en", choices=["en", "tr"])
     run.add_argument("--socket", action="store_true",
                      help="analyse the rock socket of the project as well")
@@ -37,19 +37,19 @@ def main(argv=None) -> int:
     socket = sub.add_parser("socket", help="analyse the rock socket of a project file")
     socket.add_argument("project", help="path to a project file (.json)")
     socket.add_argument("-o", "--out", default=None,
-                        help="write a report here (.pdf / .html / .docx)")
+                        help="write the PDF report here (.pdf)")
     socket.add_argument("--lang", default="en", choices=["en", "tr"])
 
     holes = sub.add_parser("boreholes",
                            help="analyse every borehole log of a project file and their envelope")
     holes.add_argument("project", help="path to a project file (.json)")
-    holes.add_argument("-o", "--out", default=None, help="write the report here (.pdf / .docx / .html)")
+    holes.add_argument("-o", "--out", default=None, help="write the PDF report here (.pdf)")
     holes.add_argument("--lang", default="en", choices=["en", "tr"])
 
     spt = sub.add_parser("spt", help="derive the soil profile from the SPT records of a project")
     spt.add_argument("project", help="path to a project file (.json)")
     spt.add_argument("-o", "--out", default=None,
-                     help="write the report (SPT interpretation and pile check) here")
+                     help="write the PDF report (SPT interpretation and pile check) here")
     spt.add_argument("--lang", default="en", choices=["en", "tr"])
 
     opt = sub.add_parser("optimize", help="shortest safe length, or lowest-cost length and diameter")
@@ -57,7 +57,7 @@ def main(argv=None) -> int:
     opt.add_argument("--cost", action="store_true", help="optimise length and diameter for cost")
     opt.add_argument("--boreholes", action="store_true",
                      help="check every design against the borehole envelope")
-    opt.add_argument("-o", "--out", default=None, help="write the report here (.pdf / .docx / .html)")
+    opt.add_argument("-o", "--out", default=None, help="write the PDF report here (.pdf)")
     opt.add_argument("--lang", default="en", choices=["en", "tr"])
 
     study = sub.add_parser("study", help="run the study defined in a project file")
@@ -94,9 +94,9 @@ def _example_study(values: dict) -> list:
 
 
 def _report(session, out: str, target: str = "analysis") -> None:
-    """The report, in the format the extension names (PDF when it names none)."""
-    fmt = out.lower().rsplit(".", 1)[-1]
-    print(session.report(fmt if fmt in ("pdf", "html", "docx") else "pdf", out, target=target))
+    """The report as PDF; a missing or different suffix is replaced by .pdf."""
+    path = out if out.lower().endswith(".pdf") else out + ".pdf"
+    print(session.report("pdf", path, target=target))
 
 
 def _dispatch(command: str, args) -> int:
